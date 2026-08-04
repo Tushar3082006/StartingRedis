@@ -1,0 +1,44 @@
+import express, { json } from 'express'
+import Redis from 'ioredis'
+
+const app = express();
+app.use(express.json())
+
+const redis = new Redis({
+    host: '127.0.0.1',
+    port: 6379,
+    family: 4
+
+})
+
+redis.on("connect", () => console.log("✅ connect"));
+redis.on("ready", () => console.log("✅ ready"));
+redis.on("error", (err) => console.log("❌", err.message));
+redis.on("close", () => console.log("🔴 close"));
+redis.on("end", () => console.log("❌ end"));
+redis.on("reconnecting", () => console.log("🟡 reconnecting"));
+
+app.post("/user/:id/json", async (req, res)=>{
+    await redis.set(`user: ${req.params.id}:json`, JSON.stringify(req.body))
+    res.json({ savedAs: "json"})
+})
+
+app.get("/user/:id/json", async (req, res)=>{
+    const raw = await redis.get(`user:${req.params.id}:json`)
+    res.json({ user: raw ? JSON.parse(raw) : null})
+})
+
+app.post("/user/:id/hash", async (req, res) => {
+    await redis.hset(`user:${req.params.id}:hash`, req.body)
+    res.json({ savedAs: "hash"})
+})
+
+app.get("/user/:id/hash", async (req, res) => {
+    const user = await redis.hgetall(`user:${req.params.id}:hash`)
+    res.json({ user})
+})
+
+app.listen(3000, ()=>{
+    console.log('Server is running on port http://localhost:3000');
+    
+})
